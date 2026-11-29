@@ -91,12 +91,20 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         values[XM_PARAM_SKIN_SMILE_LINES] = 0.35f;
         values[XM_PARAM_SKIN_FACE_CONTOUR] = 0.18f;
 #if XM_PARAM_COUNT >= 46
-        values[XM_PARAM_SKIN_AEGYO_SAL] = 0.25f;
+        values[XM_PARAM_SKIN_AEGYO_SAL] = 0.40f;
 #endif
     } else {
         values[XM_PARAM_SMOOTHING] = 3.6f;
         values[XM_PARAM_BRIGHTENING] = 0.48f;
         values[XM_PARAM_ROSINESS] = 0.10f;
+        values[XM_PARAM_SHAPE_FACE_SLIMMING] = 0.28f;
+        values[XM_PARAM_SHAPE_FACE_V_TAPER] = 0.22f;
+        values[XM_PARAM_SHAPE_FACE_SHRINKING] = 0.15f;
+        values[XM_PARAM_SHAPE_CHEEKBONE_WIDTH] = 0.15f;
+        values[XM_PARAM_SHAPE_JAW_WIDTH] = 0.18f;
+        values[XM_PARAM_SHAPE_EYE_SCALE] = 0.18f;
+        values[XM_PARAM_SHAPE_EYE_ROUNDNESS] = 0.10f;
+        values[XM_PARAM_SHAPE_NOSE_WIDTH] = 0.14f;
         values[XM_PARAM_SKIN_TEXTURE] = 0.12f;
         values[XM_PARAM_SKIN_BLEMISH_REMOVAL] = 0.38f;
         values[XM_PARAM_SKIN_EYE_BRIGHTENING] = 0.28f;
@@ -104,7 +112,7 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         values[XM_PARAM_SKIN_SMILE_LINES] = 0.35f;
         values[XM_PARAM_SKIN_FACE_CONTOUR] = 0.28f;
 #if XM_PARAM_COUNT >= 46
-        values[XM_PARAM_SKIN_AEGYO_SAL] = 0.58f;
+        values[XM_PARAM_SKIN_AEGYO_SAL] = 0.90f;
 #endif
     }
     float intensity = style ? 0.6f : 0.0f;
