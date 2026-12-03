@@ -71,16 +71,22 @@ static BOOL RegisterHostFilters(xm_desktop_engine *engine, NSString *assets) {
 
 static const float lipColors[6][4] = {{0,0,0,0}, {.425f,.135f,.130f,.780f}, {.495f,.088f,.075f,.850f},
     {.455f,.120f,.106f,.820f}, {.515f,.118f,.088f,.840f}, {.415f,.012f,.032f,.900f}};
+static const char *const kBlushIds[] = {NULL, "peach", "apricot", "rose", "berry", "sunburn", "tipsy"};
+static const char *const kBrowIds[] = {NULL, "natural", "soft", "wild", "arch", "fine", "bold"};
+static const char *const kEyePresetIds[] = {"daily", "sweet", "smoky", "glam", "cool", "forest"};
+static const char *const kLensIds[] = {"amber_brown", "milk_tea", "mist_gray", "hazel_gold", "ocean_blue", "olive_green"};
+
 static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictionary *style, NSInteger lipstick, float strength) {
     float values[XM_PARAM_COUNT];
     xm_params_neutral(values); // Neutral start: zero-filling would push the twelve bidirectional face controls (neutral 0.5) to one extreme.
     if (malePreset) {
         values[XM_PARAM_SMOOTHING] = 3.9f;
-        values[XM_PARAM_BRIGHTENING] = 0.38f;
+        values[XM_PARAM_BRIGHTENING] = 0.35f;
         values[XM_PARAM_ROSINESS] = 0.12f;
-        values[XM_PARAM_SHAPE_FACE_SLIMMING] = 0.24f;
-        values[XM_PARAM_SHAPE_FACE_V_TAPER] = 0.16f;
-        values[XM_PARAM_SHAPE_FACE_SHRINKING] = 0.15f;
+        values[XM_PARAM_SHAPE_FACE_SLIMMING] = 0.14f;
+        values[XM_PARAM_SHAPE_FACE_V_TAPER] = 0.36f;
+        values[XM_PARAM_SHAPE_FACE_SHORTENING] = 0.08f;
+        values[XM_PARAM_SHAPE_CHIN_LENGTH] = 0.50f;
         values[XM_PARAM_SHAPE_EYE_SCALE] = 0.18f;
         values[XM_PARAM_SHAPE_NOSE_WIDTH] = 0.14f;
         values[XM_PARAM_SKIN_SHARPNESS] = 0.22f;
@@ -94,17 +100,17 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         values[XM_PARAM_SKIN_AEGYO_SAL] = 0.40f;
 #endif
     } else {
-        values[XM_PARAM_SMOOTHING] = 3.6f;
-        values[XM_PARAM_BRIGHTENING] = 0.48f;
+        values[XM_PARAM_SMOOTHING] = 3.9f;
+        values[XM_PARAM_BRIGHTENING] = 0.35f;
         values[XM_PARAM_ROSINESS] = 0.10f;
-        values[XM_PARAM_SHAPE_FACE_SLIMMING] = 0.28f;
-        values[XM_PARAM_SHAPE_FACE_V_TAPER] = 0.22f;
-        values[XM_PARAM_SHAPE_FACE_SHRINKING] = 0.15f;
-        values[XM_PARAM_SHAPE_CHEEKBONE_WIDTH] = 0.15f;
-        values[XM_PARAM_SHAPE_JAW_WIDTH] = 0.18f;
+        values[XM_PARAM_SHAPE_FACE_SLIMMING] = 0.18f;
+        values[XM_PARAM_SHAPE_FACE_V_TAPER] = 0.50f;
+        values[XM_PARAM_SHAPE_FACE_SHORTENING] = 0.14f;
+        values[XM_PARAM_SHAPE_CHIN_LENGTH] = 0.44f;
         values[XM_PARAM_SHAPE_EYE_SCALE] = 0.18f;
         values[XM_PARAM_SHAPE_EYE_ROUNDNESS] = 0.10f;
         values[XM_PARAM_SHAPE_NOSE_WIDTH] = 0.14f;
+        values[XM_PARAM_SKIN_SHARPNESS] = 0.40f;
         values[XM_PARAM_SKIN_TEXTURE] = 0.12f;
         values[XM_PARAM_SKIN_BLEMISH_REMOVAL] = 0.38f;
         values[XM_PARAM_SKIN_EYE_BRIGHTENING] = 0.28f;
@@ -128,6 +134,61 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
     return NO;
 }
 
+static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInteger brow, NSInteger eye,
+                              NSInteger lowLight, NSInteger bgBlur, NSInteger studio, NSInteger chroma) {
+    if (!engine) return;
+    if (blush > 0 && blush < (NSInteger)(sizeof(kBlushIds) / sizeof(kBlushIds[0]))) {
+        xm_desktop_engine_set_blush(engine, kBlushIds[blush], 0.65f);
+    } else {
+        xm_desktop_engine_set_blush(engine, NULL, 0.0f);
+    }
+    if (brow > 0 && brow < (NSInteger)(sizeof(kBrowIds) / sizeof(kBrowIds[0]))) {
+        xm_desktop_engine_set_eyebrow(engine, kBrowIds[brow], 0.65f);
+    } else {
+        xm_desktop_engine_set_eyebrow(engine, NULL, 0.0f);
+    }
+    xm_eye_makeup em;
+    if (eye >= 1 && eye <= 6) {
+        xm_eye_makeup_preset(&em, kEyePresetIds[eye - 1], 0.70f);
+    } else if (eye >= 7 && eye <= 12) {
+        xm_eye_makeup_lens_only(&em, kLensIds[eye - 7], 0.75f);
+    } else {
+        xm_eye_makeup_off(&em);
+    }
+    xm_desktop_engine_set_eye_makeup(engine, &em);
+
+    xm_low_light ll;
+    if (lowLight == 1) xm_low_light_auto(&ll);
+    else if (lowLight == 2) xm_low_light_night(&ll);
+    else if (lowLight == 3) xm_low_light_backlit(&ll);
+    else xm_low_light_off(&ll);
+    xm_desktop_engine_set_low_light(engine, &ll);
+
+    if (bgBlur == 1) xm_desktop_engine_set_virtual_background_blur(engine, 0.72f);
+    else xm_desktop_engine_clear_virtual_background(engine);
+
+    xm_studio_lighting sl;
+    xm_studio_lighting_off(&sl);
+    if (studio == 1) {
+        sl.bg_dim = 0.45f; sl.bg_desaturate = 0.18f; sl.fg_lift = 0.22f; sl.rim_light = 0.45f;
+    } else if (studio == 2) {
+        sl.bg_dim = 0.35f; sl.bg_desaturate = 0.30f; sl.bg_warmth = -0.55f;
+        sl.fg_lift = 0.18f; sl.rim_light = 0.55f; sl.rim_angle_deg = 25.0f;
+        sl.rim_color_r = 1.0f; sl.rim_color_g = 0.88f; sl.rim_color_b = 0.70f;
+    } else if (studio == 3) {
+        sl.bg_dim = 0.25f; sl.bg_desaturate = 0.95f; sl.fg_lift = 0.12f;
+        sl.rim_light = 0.30f; sl.rim_angle_deg = 45.0f;
+        sl.rim_color_r = 1.0f; sl.rim_color_g = 0.95f; sl.rim_color_b = 0.88f;
+    }
+    xm_desktop_engine_set_studio_lighting(engine, &sl);
+
+    xm_chroma_key ck;
+    if (chroma == 1) xm_chroma_key_green_screen(&ck);
+    else if (chroma == 2) xm_chroma_key_blue_screen(&ck);
+    else xm_chroma_key_off(&ck);
+    xm_desktop_engine_set_chroma_key(engine, &ck);
+}
+
 @interface CameraPreview : NSObject <NSApplicationDelegate, AVCaptureVideoDataOutputSampleBufferDelegate>
 @end
 
@@ -142,6 +203,13 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
     NSPopUpButton *_makeupPicker;
     NSPopUpButton *_lipPicker;
     NSSlider *_lipSlider;
+    NSPopUpButton *_blushPicker;
+    NSPopUpButton *_browPicker;
+    NSPopUpButton *_eyePicker;
+    NSPopUpButton *_lowLightPicker;
+    NSPopUpButton *_bgPicker;
+    NSPopUpButton *_studioPicker;
+    NSPopUpButton *_chromaPicker;
     NSDictionary *_dawnStyle;
     float _lipLevels[6];
     BOOL _malePreset;
@@ -154,16 +222,28 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
     BOOL _engineReady;
 }
 
+- (NSPopUpButton *)makeCompactPickerWithTitles:(NSArray<NSString *> *)titles label:(NSString *)label {
+    NSPopUpButton *picker = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    picker.controlSize = NSControlSizeSmall;
+    picker.font = [NSFont systemFontOfSize:11];
+    [picker addItemsWithTitles:titles];
+    picker.accessibilityLabel = label;
+    picker.target = self;
+    picker.action = @selector(selectExtraEffects:);
+    picker.enabled = NO;
+    return picker;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
     _captureQueue = dispatch_queue_create("ai.snapbeauty.samples.camera", DISPATCH_QUEUE_SERIAL);
     _presentationSlot = dispatch_semaphore_create(1);
-    _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 820, 520)
+    _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 560)
                                           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                     NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                                             backing:NSBackingStoreBuffered defer:NO];
     _window.title = @"SnapBeauty macOS Samples";
-    _window.minSize = NSMakeSize(480, 300);
+    _window.minSize = NSMakeSize(640, 360);
     _window.releasedWhenClosed = NO;
 
     NSView *content = _window.contentView;
@@ -223,7 +303,23 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
     _lipSlider.controlSize = NSControlSizeSmall;
     _lipSlider.accessibilityLabel = @"口红强度"; _lipSlider.enabled = NO;
 
-    for (NSView *view in @[_makeupPicker, _lipPicker, _lipSlider, _compareBtn]) {
+    _blushPicker = [self makeCompactPickerWithTitles:@[@"腮红:关", @"蜜桃", @"杏橘", @"玫瑰", @"莓果", @"晒伤", @"微醺"] label:@"腮红"];
+    _browPicker = [self makeCompactPickerWithTitles:@[@"眉毛:关", @"自然眉", @"柔雾眉", @"野生眉", @"挑眉", @"细弯眉", @"英气眉"] label:@"眉毛"];
+    _eyePicker = [self makeCompactPickerWithTitles:@[@"眼妆:关", @"日常眼妆", @"甜美眼妆", @"烟熏眼妆", @"派对眼妆", @"清冷眼妆", @"森系眼妆",
+                                                     @"美瞳·琥珀棕", @"美瞳·奶茶棕", @"美瞳·雾感灰", @"美瞳·榛果金", @"美瞳·海洋蓝", @"美瞳·橄榄绿"] label:@"眼妆与美瞳"];
+    _lowLightPicker = [self makeCompactPickerWithTitles:@[@"暗光:关", @"智能暗光", @"夜播增强", @"逆光补光"] label:@"暗光增强"];
+    _bgPicker = [self makeCompactPickerWithTitles:@[@"背景:关", @"背景虚化"] label:@"虚拟背景"];
+    _studioPicker = [self makeCompactPickerWithTitles:@[@"追光:关", @"影棚主光", @"冷调电影", @"焦点留色"] label:@"人像追光"];
+    _chromaPicker = [self makeCompactPickerWithTitles:@[@"绿幕:关", @"绿幕抠像", @"蓝幕抠像"] label:@"绿幕抠像"];
+
+    NSStackView *extraRow = [NSStackView stackViewWithViews:@[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker]];
+    extraRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    extraRow.alignment = NSLayoutAttributeCenterY;
+    extraRow.distribution = NSStackViewDistributionFill;
+    extraRow.spacing = 6;
+    extraRow.translatesAutoresizingMaskIntoConstraints = NO;
+
+    for (NSView *view in @[_makeupPicker, _lipPicker, _lipSlider, _compareBtn, extraRow]) {
         view.translatesAutoresizingMaskIntoConstraints = NO;
         [_bottomBar addSubview:view];
     }
@@ -253,17 +349,21 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         [_bottomBar.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:12],
         [_bottomBar.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-12],
         [_bottomBar.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-10],
-        [_bottomBar.heightAnchor constraintEqualToConstant:40],
+        [_bottomBar.heightAnchor constraintEqualToConstant:72],
 
         [_makeupPicker.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:12],
-        [_makeupPicker.centerYAnchor constraintEqualToAnchor:_bottomBar.centerYAnchor],
+        [_makeupPicker.topAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:8],
         [_lipPicker.leadingAnchor constraintEqualToAnchor:_makeupPicker.trailingAnchor constant:10],
-        [_lipPicker.centerYAnchor constraintEqualToAnchor:_bottomBar.centerYAnchor],
+        [_lipPicker.centerYAnchor constraintEqualToAnchor:_makeupPicker.centerYAnchor],
         [_lipSlider.leadingAnchor constraintEqualToAnchor:_lipPicker.trailingAnchor constant:8],
-        [_lipSlider.centerYAnchor constraintEqualToAnchor:_bottomBar.centerYAnchor],
+        [_lipSlider.centerYAnchor constraintEqualToAnchor:_makeupPicker.centerYAnchor],
         [_lipSlider.widthAnchor constraintEqualToConstant:110],
         [_compareBtn.trailingAnchor constraintEqualToAnchor:_bottomBar.trailingAnchor constant:-12],
-        [_compareBtn.centerYAnchor constraintEqualToAnchor:_bottomBar.centerYAnchor]
+        [_compareBtn.centerYAnchor constraintEqualToAnchor:_makeupPicker.centerYAnchor],
+
+        [extraRow.leadingAnchor constraintEqualToAnchor:_bottomBar.leadingAnchor constant:12],
+        [extraRow.trailingAnchor constraintLessThanOrEqualToAnchor:_bottomBar.trailingAnchor constant:-12],
+        [extraRow.bottomAnchor constraintEqualToAnchor:_bottomBar.bottomAnchor constant:-8]
     ]];
     [_window center];
     [_window makeKeyAndOrderFront:nil];
@@ -277,6 +377,7 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         if (initialize_license(NULL, bundledLicense.fileSystemRepresentation)) {
             xm_desktop_options options = {sizeof(options), assets};
             if (xm_desktop_engine_create(&options, &self->_engine) == XM_OK) {
+                xm_desktop_engine_set_max_faces(self->_engine, 2);
                 self->_engineReady = RegisterHostFilters(self->_engine, [NSString stringWithUTF8String:assets]) &&
                     ApplyParameters(self->_engine, NO, nil, 0, 0);
             } else {
@@ -298,6 +399,10 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
             }
             self->_makeupPicker.enabled = styles.count > 0;
             self->_lipPicker.enabled = self->_engineReady;
+            for (NSPopUpButton *picker in @[self->_blushPicker, self->_browPicker, self->_eyePicker,
+                                            self->_lowLightPicker, self->_bgPicker, self->_studioPicker, self->_chromaPicker]) {
+                picker.enabled = self->_engineReady;
+            }
             if (dawn) [self->_makeupPicker selectItemWithTitle:dawn[@"name"]];
             [self requestCamera];
         });
@@ -328,7 +433,25 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
         [_lipPicker selectItemAtIndex:0];
         _lipSlider.enabled = NO; _lipSlider.floatValue = 0.6f;
     }
+    for (NSPopUpButton *picker in @[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker]) {
+        [picker selectItemAtIndex:0];
+    }
     [self selectMakeup:_makeupPicker];
+    [self selectExtraEffects:nil];
+}
+
+- (void)selectExtraEffects:(id)sender {
+    (void)sender;
+    NSInteger blush = _blushPicker.indexOfSelectedItem;
+    NSInteger brow = _browPicker.indexOfSelectedItem;
+    NSInteger eye = _eyePicker.indexOfSelectedItem;
+    NSInteger lowLight = _lowLightPicker.indexOfSelectedItem;
+    NSInteger bgBlur = _bgPicker.indexOfSelectedItem;
+    NSInteger studio = _studioPicker.indexOfSelectedItem;
+    NSInteger chroma = _chromaPicker.indexOfSelectedItem;
+    dispatch_async(_captureQueue, ^{
+        ApplyExtraEffects(self->_engine, blush, brow, eye, lowLight, bgBlur, studio, chroma);
+    });
 }
 
 - (void)selectMakeup:(NSPopUpButton *)sender {
