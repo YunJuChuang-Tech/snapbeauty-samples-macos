@@ -379,6 +379,10 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
             xm_desktop_options options = {sizeof(options), assets};
             if (xm_desktop_engine_create(&options, &self->_engine) == XM_OK) {
                 xm_desktop_engine_set_max_faces(self->_engine, 2);
+                const char *handBundleEnv = getenv("SNAPBEAUTY_HAND_BUNDLE");
+                if (handBundleEnv && *handBundleEnv) {
+                    xm_desktop_engine_set_hand_bundle(self->_engine, handBundleEnv);
+                }
                 self->_engineReady = RegisterHostFilters(self->_engine, [NSString stringWithUTF8String:assets]) &&
                     ApplyParameters(self->_engine, NO, nil, 0, 0);
             } else {

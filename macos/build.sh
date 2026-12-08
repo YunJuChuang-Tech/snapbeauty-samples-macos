@@ -35,6 +35,9 @@ ditto "$root/assets/makeup" "$app/Contents/Resources/Assets/makeup"
 ditto "$root/assets/sample_makeup" "$app/Contents/Resources/Assets/sample_makeup"
 # CC BY-SA host filters, registered at startup; NOTICE.md and the licence text travel with them.
 ditto "$root/assets/host-filters" "$app/Contents/Resources/Assets/host-filters"
+if [[ -d "$root/assets/hand" ]]; then
+    ditto "$root/assets/hand" "$app/Contents/Resources/Assets/hand"
+fi
 if [[ "$bundle_id" == "ai.snapbeauty.samples.macos" && -f "$root/macos/SampleLicense/snapbeauty.license" ]]; then
     cp "$root/macos/SampleLicense/snapbeauty.license" "$app/Contents/Resources/snapbeauty.license"
 fi
