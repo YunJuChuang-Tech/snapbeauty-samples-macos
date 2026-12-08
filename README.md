@@ -28,7 +28,7 @@ shasum -a 256 "$HOME/Downloads/SnapBeauty-macOS-1.4.5.zip"
 unzip "$HOME/Downloads/SnapBeauty-macOS-1.4.5.zip" -d .local/sdk
 ```
 
-本示例对应 [SDK 1.4.5 ZIP](https://github.com/YunJuChuang-Tech/snapbeauty-macos-sdk/releases/download/1.4.5/SnapBeauty-macOS-1.4.5.zip)，SHA-256：`4c5c3469e2f95b68699b6b8502ff47a5b3766263f38f497489e01541cdad7768`。
+本示例对应 [SDK 1.4.5 ZIP](https://github.com/YunJuChuang-Tech/snapbeauty-macos-sdk/releases/download/1.4.5/SnapBeauty-macOS-1.4.5.zip)，SHA-256：`221ba42c7aca46d6f2785c563402144de9ab6bb9fc0b09036799f2cd10f6c06f`。
 
 ### 2. 构建
 
