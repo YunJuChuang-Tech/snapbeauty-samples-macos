@@ -38,6 +38,9 @@ ditto "$root/assets/host-filters" "$app/Contents/Resources/Assets/host-filters"
 if [[ -d "$root/assets/hand" ]]; then
     ditto "$root/assets/hand" "$app/Contents/Resources/Assets/hand"
 fi
+if [[ -d "$root/assets/avatar" ]]; then
+    ditto "$root/assets/avatar" "$app/Contents/Resources/Assets/avatar"
+fi
 if [[ "$bundle_id" == "ai.snapbeauty.samples.macos" && -f "$root/macos/SampleLicense/snapbeauty.license" ]]; then
     cp "$root/macos/SampleLicense/snapbeauty.license" "$app/Contents/Resources/snapbeauty.license"
 fi

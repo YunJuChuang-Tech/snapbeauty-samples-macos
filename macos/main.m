@@ -211,6 +211,11 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
     NSPopUpButton *_bgPicker;
     NSPopUpButton *_studioPicker;
     NSPopUpButton *_chromaPicker;
+    NSPopUpButton *_avatarPicker;
+    NSPopUpButton *_avatarModePicker;
+    NSDictionary *_avatarModelSpec;
+    NSString *_cachedBlendshapePath;
+    uint64_t _avatarLoadGen;
     NSDictionary *_dawnStyle;
     float _lipLevels[6];
     BOOL _malePreset;
@@ -312,8 +317,12 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
     _bgPicker = [self makeCompactPickerWithTitles:@[@"背景:关", @"背景虚化"] label:@"虚拟背景"];
     _studioPicker = [self makeCompactPickerWithTitles:@[@"追光:关", @"影棚主光", @"冷调电影", @"焦点留色"] label:@"人像追光"];
     _chromaPicker = [self makeCompactPickerWithTitles:@[@"绿幕:关", @"绿幕抠像", @"蓝幕抠像"] label:@"绿幕抠像"];
+    _avatarPicker = [self makeCompactPickerWithTitles:@[@"3D头像:关"] label:@"3D头像"];
+    _avatarPicker.action = @selector(selectAvatar:);
+    _avatarModePicker = [self makeCompactPickerWithTitles:@[@"AR头套", @"背景替换"] label:@"3D头像模式"];
+    _avatarModePicker.action = @selector(selectAvatar:);
 
-    NSStackView *extraRow = [NSStackView stackViewWithViews:@[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker]];
+    NSStackView *extraRow = [NSStackView stackViewWithViews:@[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker, _avatarPicker, _avatarModePicker]];
     extraRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     extraRow.alignment = NSLayoutAttributeCenterY;
     extraRow.distribution = NSStackViewDistributionFill;
@@ -391,6 +400,15 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
         }
         NSArray<NSDictionary *> *styles = self->_engineReady ?
             LoadMakeupStyles([NSString stringWithUTF8String:assets]) : @[];
+        NSDictionary *avatarManifest = nil;
+        NSString *avatarManifestPath = [[NSString stringWithUTF8String:assets] stringByAppendingPathComponent:@"avatar/manifest.json"];
+        NSData *avatarData = [NSData dataWithContentsOfFile:avatarManifestPath];
+        if (avatarData) {
+            id parsed = [NSJSONSerialization JSONObjectWithData:avatarData options:0 error:NULL];
+            if ([parsed isKindOfClass:NSDictionary.class]) avatarManifest = parsed;
+        }
+        NSDictionary *avatarModel = [avatarManifest[@"model"] isKindOfClass:NSDictionary.class] ? avatarManifest[@"model"] : nil;
+        NSArray *avatarList = [avatarManifest[@"avatars"] isKindOfClass:NSArray.class] ? avatarManifest[@"avatars"] : @[];
         NSDictionary *dawn = nil;
         for (NSDictionary *style in styles) {
             if ([style[@"key"] isEqualToString:@"dawn"]) { dawn = style; break; }
@@ -398,14 +416,24 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
         self->_dawnStyle = dawn;
         if (dawn) self->_engineReady = ApplyParameters(self->_engine, NO, dawn, 0, 0);
         dispatch_async(dispatch_get_main_queue(), ^{
+            self->_avatarModelSpec = avatarModel;
             for (NSDictionary *style in styles) {
                 [self->_makeupPicker addItemWithTitle:style[@"name"]];
                 self->_makeupPicker.itemArray.lastObject.representedObject = style;
             }
+            for (id item in avatarList) {
+                if (![item isKindOfClass:NSDictionary.class]) continue;
+                NSString *name = [item[@"name"] isKindOfClass:NSString.class] ? item[@"name"] : item[@"id"];
+                if (name.length > 0) {
+                    [self->_avatarPicker addItemWithTitle:name];
+                    self->_avatarPicker.itemArray.lastObject.representedObject = item;
+                }
+            }
             self->_makeupPicker.enabled = styles.count > 0;
             self->_lipPicker.enabled = self->_engineReady;
             for (NSPopUpButton *picker in @[self->_blushPicker, self->_browPicker, self->_eyePicker,
-                                            self->_lowLightPicker, self->_bgPicker, self->_studioPicker, self->_chromaPicker]) {
+                                            self->_lowLightPicker, self->_bgPicker, self->_studioPicker,
+                                            self->_chromaPicker, self->_avatarPicker, self->_avatarModePicker]) {
                 picker.enabled = self->_engineReady;
             }
             if (dawn) [self->_makeupPicker selectItemWithTitle:dawn[@"name"]];
@@ -438,11 +466,74 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
         [_lipPicker selectItemAtIndex:0];
         _lipSlider.enabled = NO; _lipSlider.floatValue = 0.6f;
     }
-    for (NSPopUpButton *picker in @[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker]) {
+    for (NSPopUpButton *picker in @[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker, _avatarPicker, _avatarModePicker]) {
         [picker selectItemAtIndex:0];
     }
     [self selectMakeup:_makeupPicker];
     [self selectExtraEffects:nil];
+    [self selectAvatar:nil];
+}
+
+static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSString *sha256) {
+    if (itemId.length == 0 || urlStr.length == 0) return nil;
+    NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject ?: NSTemporaryDirectory();
+    NSString *dir = [caches stringByAppendingPathComponent:@"SnapBeautySamples/avatar"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *rev = sha256.length >= 12 ? [sha256 substringToIndex:12] : @"v1";
+    NSString *target = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@_%@.bundle", itemId, rev]];
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:target error:nil];
+    if (attrs && [attrs fileSize] > 0) return target;
+    NSURL *url = [NSURL URLWithString:urlStr];
+    if (!url) return nil;
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    if (data.length == 0) return nil;
+    NSString *part = [target stringByAppendingString:@".part"];
+    if (![data writeToFile:part atomically:YES]) return nil;
+    [NSFileManager.defaultManager removeItemAtPath:target error:nil];
+    if (![NSFileManager.defaultManager moveItemAtPath:part toPath:target error:nil]) {
+        [NSFileManager.defaultManager removeItemAtPath:part error:nil];
+        return nil;
+    }
+    return target;
+}
+
+- (void)selectAvatar:(id)sender {
+    (void)sender;
+    NSDictionary *spec = _avatarPicker.selectedItem.representedObject;
+    xm_avatar_mode mode = _avatarModePicker.indexOfSelectedItem == 1 ? XM_AVATAR_REPLACE_BG : XM_AVATAR_HEAD_OVERLAY;
+    uint64_t gen = ++_avatarLoadGen;
+    if (![spec isKindOfClass:NSDictionary.class]) {
+        dispatch_async(_captureQueue, ^{
+            if (self->_engine) xm_desktop_engine_clear_avatar(self->_engine);
+        });
+        return;
+    }
+    NSDictionary *modelSpec = _avatarModelSpec;
+    NSString *packId = [spec[@"id"] isKindOfClass:NSString.class] ? spec[@"id"] : @"";
+    NSString *packUrl = [spec[@"archiveUrl"] isKindOfClass:NSString.class] ? spec[@"archiveUrl"] : @"";
+    NSString *packSha = [spec[@"archiveSha256"] isKindOfClass:NSString.class] ? spec[@"archiveSha256"] : @"";
+    NSString *modelId = [modelSpec[@"id"] isKindOfClass:NSString.class] ? modelSpec[@"id"] : @"snapbeauty_blendshape";
+    NSString *modelUrl = [modelSpec[@"bundleUrl"] isKindOfClass:NSString.class] ? modelSpec[@"bundleUrl"] : @"";
+    NSString *modelSha = [modelSpec[@"bundleSha256"] isKindOfClass:NSString.class] ? modelSpec[@"bundleSha256"] : @"";
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *modelPath = EnsureAvatarFileCached(modelId, modelUrl, modelSha);
+        NSString *packPath = EnsureAvatarFileCached(packId, packUrl, packSha);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (gen != self->_avatarLoadGen) return;
+            dispatch_async(self->_captureQueue, ^{
+                if (!self->_engine) return;
+                if (modelPath.length > 0 && ![modelPath isEqualToString:self->_cachedBlendshapePath]) {
+                    self->_cachedBlendshapePath = modelPath;
+                    xm_desktop_engine_set_blendshape_model_path(self->_engine, modelPath.fileSystemRepresentation);
+                }
+                if (packPath.length > 0) {
+                    xm_desktop_engine_set_avatar_asset(self->_engine, packPath.fileSystemRepresentation, mode);
+                } else {
+                    xm_desktop_engine_clear_avatar(self->_engine);
+                }
+            });
+        });
+    });
 }
 
 - (void)selectExtraEffects:(id)sender {
