@@ -135,11 +135,11 @@ static BOOL ApplyParameters(xm_desktop_engine *engine, BOOL malePreset, NSDictio
     return NO;
 }
 
-static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInteger brow, NSInteger eye,
+static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInteger blush, NSInteger brow, NSInteger eye,
                               NSInteger lowLight, NSInteger bgBlur, NSInteger studio, NSInteger chroma) {
     if (!engine) return;
     if (blush > 0 && blush < (NSInteger)(sizeof(kBlushIds) / sizeof(kBlushIds[0]))) {
-        xm_desktop_engine_set_blush(engine, kBlushIds[blush], 0.65f);
+        xm_desktop_engine_set_blush(engine, kBlushIds[blush], !malePreset && blush == 1 ? 0.70f : 0.65f);
     } else {
         xm_desktop_engine_set_blush(engine, NULL, 0.0f);
     }
@@ -437,6 +437,8 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
                 picker.enabled = self->_engineReady;
             }
             if (dawn) [self->_makeupPicker selectItemWithTitle:dawn[@"name"]];
+            [self->_blushPicker selectItemAtIndex:self->_malePreset ? 0 : 1];
+            [self selectExtraEffects:nil];
             [self requestCamera];
         });
     });
@@ -466,7 +468,8 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, NSInteger blush, NSInte
         [_lipPicker selectItemAtIndex:0];
         _lipSlider.enabled = NO; _lipSlider.floatValue = 0.6f;
     }
-    for (NSPopUpButton *picker in @[_blushPicker, _browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker, _avatarPicker, _avatarModePicker]) {
+    [_blushPicker selectItemAtIndex:_malePreset ? 0 : 1];
+    for (NSPopUpButton *picker in @[_browPicker, _eyePicker, _lowLightPicker, _bgPicker, _studioPicker, _chromaPicker, _avatarPicker, _avatarModePicker]) {
         [picker selectItemAtIndex:0];
     }
     [self selectMakeup:_makeupPicker];
@@ -538,6 +541,7 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
 
 - (void)selectExtraEffects:(id)sender {
     (void)sender;
+    BOOL male = _malePreset;
     NSInteger blush = _blushPicker.indexOfSelectedItem;
     NSInteger brow = _browPicker.indexOfSelectedItem;
     NSInteger eye = _eyePicker.indexOfSelectedItem;
@@ -546,7 +550,7 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     NSInteger studio = _studioPicker.indexOfSelectedItem;
     NSInteger chroma = _chromaPicker.indexOfSelectedItem;
     dispatch_async(_captureQueue, ^{
-        ApplyExtraEffects(self->_engine, blush, brow, eye, lowLight, bgBlur, studio, chroma);
+        ApplyExtraEffects(self->_engine, male, blush, brow, eye, lowLight, bgBlur, studio, chroma);
     });
 }
 
