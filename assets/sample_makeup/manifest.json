@@ -15,7 +15,7 @@
   "styles": [
     {
       "key": "dawn",
-      "name": "晨曦",
+      "name": "纯欲",
       "filter": "warm2",
       "files": [
         "makeup/blush/blush_01.webp",
@@ -26,7 +26,7 @@
     },
     {
       "key": "glow",
-      "name": "微光",
+      "name": "元气",
       "filter": "cool4",
       "files": [
         "makeup/blush/blush_23.webp",
@@ -37,7 +37,7 @@
     },
     {
       "key": "dew",
-      "name": "朝露",
+      "name": "初恋",
       "filter": "fresh1",
       "files": [
         "makeup/blush/blush_22.webp",
@@ -48,7 +48,7 @@
     },
     {
       "key": "breeze",
-      "name": "清风",
+      "name": "白开水",
       "filter": "fresh3",
       "files": [
         "makeup/blush/blush_20.webp",
@@ -59,7 +59,7 @@
     },
     {
       "key": "dusk",
-      "name": "暮色",
+      "name": "轻熟",
       "filter": "cool11",
       "files": [
         "makeup/blush/blush_14.webp",
@@ -70,7 +70,7 @@
     },
     {
       "key": "neon",
-      "name": "霓虹",
+      "name": "甜酷",
       "filter": "bright4",
       "files": [
         "makeup/eyeshadow/eyeshadow_03.webp",
@@ -80,7 +80,7 @@
     },
     {
       "key": "autumn",
-      "name": "秋烬",
+      "name": "美拉德",
       "filter": "bright3",
       "files": [
         "makeup/blush/blush_13.webp",
@@ -91,7 +91,7 @@
     },
     {
       "key": "ripple",
-      "name": "涟漪",
+      "name": "蜜桃",
       "filter": "rose2",
       "files": [
         "makeup/blush/blush_15.webp",
@@ -102,7 +102,7 @@
     },
     {
       "key": "velvet",
-      "name": "丝绒",
+      "name": "港风",
       "filter": "warm2",
       "files": [
         "makeup/blush/blush_16.webp",
@@ -113,7 +113,7 @@
     },
     {
       "key": "haze",
-      "name": "薄雾",
+      "name": "氧气",
       "filter": "rose8",
       "files": [
         "makeup/blush/blush_17.webp",
@@ -124,7 +124,7 @@
     },
     {
       "key": "ember",
-      "name": "余烬",
+      "name": "御姐",
       "filter": "fresh2",
       "files": [
         "makeup/blush/blush_18.webp",
@@ -135,7 +135,7 @@
     },
     {
       "key": "frost",
-      "name": "霜降",
+      "name": "清冷",
       "filter": "warm2",
       "files": [
         "makeup/blush/blush_19.webp",
@@ -146,7 +146,7 @@
     },
     {
       "key": "cloud",
-      "name": "云絮",
+      "name": "奶茶",
       "filter": "fresh3",
       "files": [
         "makeup/blush/blush_21.webp",
@@ -157,7 +157,7 @@
     },
     {
       "key": "shade",
-      "name": "冷影",
+      "name": "轻泰",
       "filter": "bright2",
       "files": [
         "makeup/blush/blush_23.webp",
@@ -168,7 +168,7 @@
     },
     {
       "key": "ink",
-      "name": "黑白",
+      "name": "画报",
       "filter": "mono1",
       "files": [
         "makeup/eyeshadow/eyeshadow_15.webp",
