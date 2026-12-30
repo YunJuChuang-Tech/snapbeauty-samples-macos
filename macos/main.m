@@ -3,6 +3,7 @@
 #import <CoreVideo/CoreVideo.h>
 #import <ImageIO/ImageIO.h>
 #include "../examples/sample_license.h"
+#import "DemoAnalytics.h"
 #include <time.h>
 
 static NSArray<NSDictionary *> *LoadMakeupStyles(NSString *assets) {
@@ -198,6 +199,7 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
     NSImageView *_preview;
     NSTextField *_status;
     NSSegmentedControl *_genderSwitch;
+    NSButton *_aboutBtn;
     NSVisualEffectView *_bottomBar;
     NSButton *_toggleBarBtn;
     NSButton *_compareBtn;
@@ -226,6 +228,7 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
     dispatch_semaphore_t _presentationSlot;
     xm_desktop_engine *_engine;
     BOOL _engineReady;
+    NSInteger _activeModules;
 }
 
 - (NSPopUpButton *)makeCompactPickerWithTitles:(NSArray<NSString *> *)titles label:(NSString *)label {
@@ -242,6 +245,8 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
+    [[DemoAnalytics shared] trackAppLaunch];
+    _activeModules = 4;
     _captureQueue = dispatch_queue_create("ai.snapbeauty.samples.camera", DISPATCH_QUEUE_SERIAL);
     _presentationSlot = dispatch_semaphore_create(1);
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 560)
@@ -276,6 +281,10 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
     _genderSwitch.selectedSegment = 0;
     _genderSwitch.controlSize = NSControlSizeSmall;
     _genderSwitch.accessibilityLabel = @"男女预设切换";
+
+    _aboutBtn = [NSButton buttonWithTitle:@"关于·试用" target:self action:@selector(openAbout:)];
+    _aboutBtn.bezelStyle = NSBezelStyleInline;
+    _aboutBtn.controlSize = NSControlSizeSmall;
 
     _toggleBarBtn = [NSButton buttonWithTitle:@"收起 ↓" target:self action:@selector(toggleBottomBar:)];
     _toggleBarBtn.bezelStyle = NSBezelStyleInline;
@@ -333,7 +342,7 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
         view.translatesAutoresizingMaskIntoConstraints = NO;
         [_bottomBar addSubview:view];
     }
-    for (NSView *view in @[_preview, statusPill, _genderSwitch, _toggleBarBtn, _bottomBar]) {
+    for (NSView *view in @[_preview, statusPill, _aboutBtn, _genderSwitch, _toggleBarBtn, _bottomBar]) {
         view.translatesAutoresizingMaskIntoConstraints = NO;
         [content addSubview:view];
     }
@@ -352,6 +361,8 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
 
         [_genderSwitch.topAnchor constraintEqualToAnchor:content.topAnchor constant:12],
         [_genderSwitch.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-12],
+        [_aboutBtn.centerYAnchor constraintEqualToAnchor:_genderSwitch.centerYAnchor],
+        [_aboutBtn.trailingAnchor constraintEqualToAnchor:_genderSwitch.leadingAnchor constant:-8],
 
         [_toggleBarBtn.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-14],
         [_toggleBarBtn.bottomAnchor constraintEqualToAnchor:_bottomBar.topAnchor constant:-6],
@@ -444,6 +455,21 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
     });
 }
 
+- (void)openAbout:(id)sender {
+    (void)sender;
+    [[DemoAnalytics shared] showAboutModalForWindow:_window];
+}
+
+- (void)updateActiveModuleCount {
+    NSInteger c = 3; // skin_beauty + face_reshape + retouch defaults
+    if (_makeupPicker.indexOfSelectedItem > 0 || _lipPicker.indexOfSelectedItem > 0 ||
+        _blushPicker.indexOfSelectedItem > 0 || _browPicker.indexOfSelectedItem > 0 ||
+        _eyePicker.indexOfSelectedItem > 0) c += 1;
+    if (_bgPicker.indexOfSelectedItem > 0 || _chromaPicker.indexOfSelectedItem > 0) c += 1;
+    if (_avatarPicker.indexOfSelectedItem > 0) c += 1;
+    _activeModules = c;
+}
+
 - (void)toggleBottomBar:(id)sender {
     (void)sender;
     _barCollapsed = !_barCollapsed;
@@ -458,6 +484,7 @@ static void ApplyExtraEffects(xm_desktop_engine *engine, BOOL malePreset, NSInte
 
 - (void)switchGender:(NSSegmentedControl *)sender {
     _malePreset = sender.selectedSegment == 1;
+    [[DemoAnalytics shared] trackFeatureTryModule:@"skin_beauty" preset:_malePreset ? @"male_preset" : @"female_preset"];
     if (_malePreset) {
         [_makeupPicker selectItemAtIndex:0];
         [_lipPicker selectItemAtIndex:1];
@@ -504,6 +531,7 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     (void)sender;
     NSDictionary *spec = _avatarPicker.selectedItem.representedObject;
     xm_avatar_mode mode = _avatarModePicker.indexOfSelectedItem == 1 ? XM_AVATAR_REPLACE_BG : XM_AVATAR_HEAD_OVERLAY;
+    [self updateActiveModuleCount];
     uint64_t gen = ++_avatarLoadGen;
     if (![spec isKindOfClass:NSDictionary.class]) {
         dispatch_async(_captureQueue, ^{
@@ -513,6 +541,9 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     }
     NSDictionary *modelSpec = _avatarModelSpec;
     NSString *packId = [spec[@"id"] isKindOfClass:NSString.class] ? spec[@"id"] : @"";
+    if (packId.length > 0 && sender != nil) {
+        [[DemoAnalytics shared] trackFeatureTryModule:@"avatar_3d" preset:packId];
+    }
     NSString *packUrl = [spec[@"archiveUrl"] isKindOfClass:NSString.class] ? spec[@"archiveUrl"] : @"";
     NSString *packSha = [spec[@"archiveSha256"] isKindOfClass:NSString.class] ? spec[@"archiveSha256"] : @"";
     NSString *modelId = [modelSpec[@"id"] isKindOfClass:NSString.class] ? modelSpec[@"id"] : @"snapbeauty_blendshape";
@@ -540,7 +571,6 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
 }
 
 - (void)selectExtraEffects:(id)sender {
-    (void)sender;
     BOOL male = _malePreset;
     NSInteger blush = _blushPicker.indexOfSelectedItem;
     NSInteger brow = _browPicker.indexOfSelectedItem;
@@ -549,6 +579,14 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     NSInteger bgBlur = _bgPicker.indexOfSelectedItem;
     NSInteger studio = _studioPicker.indexOfSelectedItem;
     NSInteger chroma = _chromaPicker.indexOfSelectedItem;
+    [self updateActiveModuleCount];
+    if (sender == _blushPicker && blush > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"makeup" preset:[NSString stringWithFormat:@"blush_%ld", (long)blush]];
+    else if (sender == _browPicker && brow > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"makeup" preset:[NSString stringWithFormat:@"brow_%ld", (long)brow]];
+    else if (sender == _eyePicker && eye > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"makeup" preset:[NSString stringWithFormat:@"eye_%ld", (long)eye]];
+    else if (sender == _lowLightPicker && lowLight > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"retouch" preset:[NSString stringWithFormat:@"lowlight_%ld", (long)lowLight]];
+    else if (sender == _bgPicker && bgBlur > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"segmentation" preset:@"blur"];
+    else if (sender == _studioPicker && studio > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"retouch" preset:[NSString stringWithFormat:@"studio_%ld", (long)studio]];
+    else if (sender == _chromaPicker && chroma > 0) [[DemoAnalytics shared] trackFeatureTryModule:@"segmentation" preset:chroma == 1 ? @"chroma_green" : @"chroma_blue"];
     dispatch_async(_captureQueue, ^{
         ApplyExtraEffects(self->_engine, male, blush, brow, eye, lowLight, bgBlur, studio, chroma);
     });
@@ -558,6 +596,12 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     NSDictionary *style = sender.selectedItem.representedObject;
     NSInteger lip = _lipPicker.indexOfSelectedItem; float strength = _lipLevels[lip];
     BOOL male = _malePreset;
+    [self updateActiveModuleCount];
+    if ([style isKindOfClass:NSDictionary.class] && [style[@"key"] isKindOfClass:NSString.class]) {
+        [[DemoAnalytics shared] trackFeatureTryModule:@"makeup" preset:style[@"key"]];
+    } else if (lip > 0) {
+        [[DemoAnalytics shared] trackFeatureTryModule:@"makeup" preset:[NSString stringWithFormat:@"lipstick_%ld", (long)lip]];
+    }
     dispatch_async(_captureQueue, ^{ self->_engineReady = ApplyParameters(self->_engine, male, style, lip, strength); });
 }
 
@@ -581,10 +625,12 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
             if (granted) {
                 dispatch_async(self->_captureQueue, ^{ [self startCamera]; });
             } else {
+                [[DemoAnalytics shared] trackCameraReadyWithStatus:@"permission_denied" errorCode:@"camera_permission_denied" width:0 height:0];
                 [self showStatus:@"Allow camera access in System Settings."];
             }
         }];
     } else {
+        [[DemoAnalytics shared] trackCameraReadyWithStatus:@"permission_denied" errorCode:@"camera_permission_denied" width:0 height:0];
         [self showStatus:@"Allow camera access in System Settings."];
     }
 }
@@ -596,6 +642,7 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
 - (void)startCamera {
     AVCaptureDevice *device = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
     if (!device) {
+        [[DemoAnalytics shared] trackCameraReadyWithStatus:@"init_error" errorCode:@"no_camera_device" width:0 height:0];
         [self showStatus:@"No camera found."];
         return;
     }
@@ -604,6 +651,7 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     AVCaptureSession *session = [[AVCaptureSession alloc] init];
     AVCaptureVideoDataOutput *output = [[AVCaptureVideoDataOutput alloc] init];
     if (!input || ![session canAddInput:input] || ![session canAddOutput:output]) {
+        [[DemoAnalytics shared] trackCameraReadyWithStatus:@"init_error" errorCode:@"camera_open_failed" width:0 height:0];
         [self showStatus:@"Cannot open the camera."];
         if (error) NSLog(@"Camera: %@", error.localizedDescription);
         return;
@@ -640,10 +688,13 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     CGImageRef image = NULL;
     if (input && width && height && width <= 4096 && height <= 4096 && stride >= width * 4 && stride <= INT32_MAX) {
         NSMutableData *output = [NSMutableData dataWithLength:width * height * 4];
-        int64_t timestamp = (int64_t)clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        int64_t t0 = (int64_t)clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         xm_desktop_frame frame = {sizeof(frame), input, (int32_t)width, (int32_t)height, (int32_t)stride,
-                                  XM_PIXEL_BGRA8, timestamp, output.mutableBytes, (int32_t)(width * 4)};
+                                  XM_PIXEL_BGRA8, t0, output.mutableBytes, (int32_t)(width * 4)};
         BOOL processed = !_showOriginal && _engineReady && xm_desktop_process(_engine, &frame, NULL) == XM_OK;
+        double procMs = (double)((int64_t)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6;
+        [[DemoAnalytics shared] trackCameraReadyWithStatus:@"ok" errorCode:@"none" width:(NSInteger)width height:(NSInteger)height];
+        [[DemoAnalytics shared] recordFrameSampleMs:procMs activeModules:_activeModules];
         CFDataRef data = processed ? CFBridgingRetain(output) : CFDataCreate(NULL, input, (CFIndex)(stride * height));
         CGDataProviderRef provider = CGDataProviderCreateWithCFData(data);
         CGColorSpaceRef color = CGColorSpaceCreateDeviceRGB();
@@ -670,8 +721,14 @@ static NSString *EnsureAvatarFileCached(NSString *itemId, NSString *urlStr, NSSt
     return YES;
 }
 
+- (void)applicationDidHide:(NSNotification *)notification {
+    (void)notification;
+    [[DemoAnalytics shared] trackSessionDepth];
+}
+
 - (void)applicationWillTerminate:(NSNotification *)notification {
     (void)notification;
+    [[DemoAnalytics shared] trackSessionDepth];
     dispatch_sync(_captureQueue, ^{
         [self->_session stopRunning];
         self->_engineReady = NO;

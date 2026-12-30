@@ -18,8 +18,8 @@ mkdir "$out" || { echo "Choose a new build directory for each build." >&2; exit 
 
 app="$out/SnapBeautyCamera.app"
 mkdir -p "$app/Contents/"{MacOS,Frameworks,Resources}
-xcrun clang -arch arm64 -mmacosx-version-min=12.0 -O2 -Wall -Wextra -fobjc-arc \
-    -I"$sdk/include" "$root/macos/main.m" -L"$sdk/lib" -lSnapBeauty \
+xcrun clang -arch arm64 -mmacosx-version-min=12.0 -O2 -DNDEBUG -Wall -Wextra -fobjc-arc \
+    -I"$sdk/include" "$root/macos/main.m" "$root/macos/DemoAnalytics.m" -L"$sdk/lib" -lSnapBeauty \
     -Wl,-rpath,@executable_path/../Frameworks \
     -framework AppKit -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework ImageIO \
     -o "$app/Contents/MacOS/SnapBeautyCamera"
