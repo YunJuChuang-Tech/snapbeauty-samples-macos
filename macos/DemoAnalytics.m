@@ -142,7 +142,7 @@ static const double kPerfWindowSec = 5.0;
     _launchReported = YES;
     [_lock unlock];
     if (!shouldSend) return;
-    [self sendEvent:@"demo_app_launch" data:@{
+    [self sendEvent:@"app_launch" data:@{
         @"platform": kPlatform,
         @"app_version": kAppVersion,
         @"os_major": _osMajor,
@@ -159,7 +159,7 @@ static const double kPerfWindowSec = 5.0;
     _cameraReported = YES;
     [_lock unlock];
     if (!shouldSend) return;
-    [self sendEvent:@"demo_camera_ready" data:@{
+    [self sendEvent:@"camera_ready" data:@{
         @"platform": kPlatform,
         @"status": status ?: @"init_error",
         @"error_code": errorCode.length > 0 ? errorCode : @"none",
@@ -189,7 +189,7 @@ static const double kPerfWindowSec = 5.0;
         [_perfLock unlock];
     }
 
-    [self sendEvent:@"demo_feature_try" data:@{
+    [self sendEvent:@"feature_try" data:@{
         @"platform": kPlatform,
         @"module": clean,
         @"preset": preset.length > 0 ? preset : @"default"
@@ -227,7 +227,7 @@ static const double kPerfWindowSec = 5.0;
     }
     [_perfLock unlock];
     if (payloadData) {
-        [self sendEvent:@"demo_perf_bucket" data:payloadData];
+        [self sendEvent:@"perf_bucket" data:payloadData];
     }
 }
 
@@ -239,7 +239,7 @@ static const double kPerfWindowSec = 5.0;
     [_lock unlock];
     if (!shouldSend) return;
     NSInteger staySec = MAX(0, (NSInteger)([NSProcessInfo processInfo].systemUptime - _sessionStart));
-    [self sendEvent:@"demo_session_depth" data:@{
+    [self sendEvent:@"session_depth" data:@{
         @"platform": kPlatform,
         @"modules_tried_count": @(count),
         @"stay_bucket": [self stayBucket:staySec]
@@ -247,7 +247,7 @@ static const double kPerfWindowSec = 5.0;
 }
 
 - (void)trackCtaClick:(NSString *)target {
-    [self sendEvent:@"demo_cta_click" data:@{
+    [self sendEvent:@"cta_click" data:@{
         @"platform": kPlatform,
         @"target": target ?: @"trial"
     }];
